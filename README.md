@@ -1,70 +1,61 @@
-# Getting Started with Create React App
+# Login and Signup
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+This app uses a React frontend and a small Node.js API. Accounts and hashed passwords are stored in a local SQLite database. Password-reset codes are sent by email through SMTP.
 
-## Available Scripts
+## Requirements
 
-In the project directory, you can run:
+- Node.js 22.5 or later
+- npm
+- SMTP account credentials to send real reset emails
 
-### `npm start`
+## Configure email
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+1. Copy `.env.example` to `.env`:
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+   ```powershell
+   Copy-Item .env.example .env
+   ```
 
-### `npm test`
+2. Set `RESET_OTP_SECRET` to a long random value (recommended locally and required in production). Generate one in PowerShell with:
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+   ```powershell
+   node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+   ```
 
-### `npm run build`
+3. Fill in the SMTP settings for your email provider. For Gmail, use `smtp.gmail.com`, port `587`, your Gmail address, and a Google App Password (not your normal account password); set `SMTP_FROM` to your sender address.
+4. Restart the API after changing `.env` so it loads the new settings.
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+Never commit `.env` or share its values. The SMTP settings are used only by the server; they are not included in the React app.
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+## Run locally
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+From the project directory:
 
-### `npm run eject`
+```powershell
+npm install
+npm start
+```
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+Open [http://localhost:3000](http://localhost:3000). `npm start` starts the API on port 5000 and the React development server on port 3000. In development, the React app calls the API directly at port 5000. If `RESET_OTP_SECRET` is not set, local development uses a temporary secret that changes on restart. You can sign up and log in without SMTP configuration; sending a reset code requires valid SMTP settings.
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+New accounts are stored in `data/auth.sqlite`. Existing accounts saved by the earlier browser-only demo are migrated from that same browser when the user logs in or requests a password reset.
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+## Password reset behavior
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+- Reset codes are six digits, expire after 10 minutes, and are accepted only once.
+- Passwords must contain at least 6 characters, matching the original login form.
+- OTP requests and resends share a limit of five requests per email in a 15-minute window, with a 60-second cooldown between requests. A blocked request includes the remaining wait time.
+- Login is limited to 10 attempts per IP per 15 minutes. OTP requests/resends and OTP verification/password reset are each limited to 30 attempts per IP per 15 minutes.
+- A code is limited to five verification attempts; OTP verification and password reset happen together in one request.
+- Resetting a password invalidates the account's existing login sessions.
+- The API does not reveal whether an email address is registered in the normal reset response.
 
-## Learn More
+For production deployment, use HTTPS, set `NODE_ENV=production`, use a stable secret, and use a managed persistent database and SMTP service appropriate for your deployment.
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+## Other commands
 
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+```powershell
+npm test
+npm run test:server
+npm run build
+```
